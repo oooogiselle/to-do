@@ -61,3 +61,33 @@ export function atMinuteOfDay(day: string, minute: number, tz: string): number {
   const time = `${pad(Math.floor(whole / 60))}:${pad(whole % 60)}`;
   return zonedInstant(addDays(day, days), time, tz).getTime() + (rest - whole) * 60_000;
 }
+
+/** Whether `tz` is a recognized IANA time zone identifier. */
+export function isValidTimeZone(tz: string): boolean {
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Re-encodes an all-day event range stored as local midnights in `fromTz` into local midnights in
+ * `toTz`, preserving the original calendar dates across a timezone change.
+ */
+export function rebaseAllDayRange(
+  start: string,
+  end: string,
+  fromTz: string,
+  toTz: string,
+): { start: string; end: string } {
+  if (fromTz === toTz) return { start, end };
+  const startDate = localDate(new Date(start), fromTz);
+  const endDate = localDate(new Date(end), fromTz);
+  return {
+    start: zonedInstant(startDate, "00:00", toTz).toISOString(),
+    end: zonedInstant(endDate, "00:00", toTz).toISOString(),
+  };
+}

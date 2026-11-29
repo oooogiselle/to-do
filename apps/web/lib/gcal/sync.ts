@@ -2,6 +2,7 @@ import "server-only";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { zonedInstant } from "@tt/shared";
 import { calendarClient, googleStatus } from "@/lib/google";
+import { applyGoogleTimezone } from "@/lib/gcal/timezone";
 import { deleteBlockEvent } from "@/lib/gcal/write";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -63,10 +64,10 @@ export async function syncCalendar(userId: string, calendarId: string): Promise<
   const [{ data: cal }, { data: state }, { data: settings }] = await Promise.all([
     db
       .from("calendars")
-      .select("is_tasks_calendar")
+      .select("is_tasks_calendar, is_primary")
       .eq("user_id", userId)
       .eq("id", calendarId)
-      .maybeSingle<{ is_tasks_calendar: boolean }>(),
+      .maybeSingle<{ is_tasks_calendar: boolean; is_primary: boolean }>(),
     db
       .from("calendar_sync_state")
       .select("sync_token")
@@ -80,11 +81,18 @@ export async function syncCalendar(userId: string, calendarId: string): Promise<
       .maybeSingle<{ timezone: string }>(),
   ]);
   if (!cal) return; // Calendar was removed or deselected meanwhile.
-  const tz = settings?.timezone ?? "UTC";
+  let tz = settings?.timezone ?? "UTC";
   const gcal = await calendarClient(userId);
 
   const startedAt = Date.now();
   const window = fullSyncWindow(startedAt);
+  let checkedTz = false;
+  const onTimeZone = async (gcalTz: string) => {
+    if (checkedTz || !cal.is_primary) return;
+    checkedTz = true;
+    const res = await applyGoogleTimezone(userId, gcalTz, gcal);
+    if (res) tz = res.timezone;
+  };
   // On the Tapestry calendar, the app's block events a full pull lists (blockId -> event).
   const seen = new Map<string, calendar_v3.Schema$Event>();
   const onPage = async (events: calendar_v3.Schema$Event[]) => {
@@ -100,14 +108,14 @@ export async function syncCalendar(userId: string, calendarId: string): Promise<
   let syncToken = state?.sync_token ?? null;
   let nextSyncToken: string | undefined;
   try {
-    nextSyncToken = await pull(gcal, calendarId, syncToken, window, onPage);
+    nextSyncToken = await pull(gcal, calendarId, syncToken, window, onPage, onTimeZone);
   } catch (err) {
     if (googleStatus(err) !== 410 || !syncToken) throw err;
     // Token expired: drop the cache for this calendar and start over.
     syncToken = null;
     seen.clear();
     await db.from("calendar_events").delete().eq("user_id", userId).eq("calendar_id", calendarId);
-    nextSyncToken = await pull(gcal, calendarId, null, window, onPage);
+    nextSyncToken = await pull(gcal, calendarId, null, window, onPage, onTimeZone);
   }
   // A full pull lists only what exists, so it can't report deletions the way an incremental
   // one does. Check the blocks against it.
@@ -138,6 +146,7 @@ async function pull(
   syncToken: string | null,
   window: Window,
   onPage: (events: calendar_v3.Schema$Event[]) => Promise<void>,
+  onTimeZone?: (tz: string) => Promise<void>,
 ): Promise<string | undefined> {
   let pageToken: string | undefined;
   for (;;) {
@@ -149,6 +158,7 @@ async function pull(
       showDeleted: !!syncToken,
       ...(syncToken ? { syncToken } : window),
     });
+    if (res.data.timeZone && onTimeZone) await onTimeZone(res.data.timeZone);
     await onPage(res.data.items ?? []);
     if (res.data.nextPageToken) {
       pageToken = res.data.nextPageToken;

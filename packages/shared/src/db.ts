@@ -125,14 +125,14 @@ isOneToOne: true
                   ]
                 },"calendars": {
                   Row: {
-                    "color": string | null,"id": string,"is_tasks_calendar": boolean,"selected": boolean,"summary": string,"updated_at": string,"user_id": string
+                    "color": string | null,"id": string,"is_primary": boolean,"is_tasks_calendar": boolean,"selected": boolean,"summary": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color"?: string | null,"id": string,"is_tasks_calendar"?: boolean,"selected"?: boolean,"summary": string,"updated_at"?: string,"user_id": string
+                    "color"?: string | null,"id": string,"is_primary"?: boolean,"is_tasks_calendar"?: boolean,"selected"?: boolean,"summary": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "color"?: string | null,"id"?: string,"is_tasks_calendar"?: boolean,"selected"?: boolean,"summary"?: string,"updated_at"?: string,"user_id"?: string
+                    "color"?: string | null,"id"?: string,"is_primary"?: boolean,"is_tasks_calendar"?: boolean,"selected"?: boolean,"summary"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -227,14 +227,14 @@ isOneToOne: false
                   ]
                 },"settings": {
                   Row: {
-                    "created_at": string,"default_block_min": number,"scheduling": NonNullable<Json>,"someday_assistant": NonNullable<Json>,"timezone": string,"updated_at": string,"user_id": string,"working_hours": NonNullable<Json>
+                    "created_at": string,"default_block_min": number,"scheduling": NonNullable<Json>,"someday_assistant": NonNullable<Json>,"timezone": string,"timezone_sync": boolean,"updated_at": string,"user_id": string,"working_hours": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"default_block_min"?: number,"scheduling"?: NonNullable<Json>,"someday_assistant"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"user_id"?: string,"working_hours"?: NonNullable<Json>
+                    "created_at"?: string,"default_block_min"?: number,"scheduling"?: NonNullable<Json>,"someday_assistant"?: NonNullable<Json>,"timezone"?: string,"timezone_sync"?: boolean,"updated_at"?: string,"user_id"?: string,"working_hours"?: NonNullable<Json>
                   }
                   Update: {
-                    "created_at"?: string,"default_block_min"?: number,"scheduling"?: NonNullable<Json>,"someday_assistant"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string,"user_id"?: string,"working_hours"?: NonNullable<Json>
+                    "created_at"?: string,"default_block_min"?: number,"scheduling"?: NonNullable<Json>,"someday_assistant"?: NonNullable<Json>,"timezone"?: string,"timezone_sync"?: boolean,"updated_at"?: string,"user_id"?: string,"working_hours"?: NonNullable<Json>
                   }
                   Relationships: [
                     

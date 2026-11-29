@@ -31,7 +31,9 @@ export const GET = route(async (req, { supabase }) => {
   );
   let settingsQ = supabase
     .from("settings")
-    .select("working_hours, default_block_min, timezone, someday_assistant, scheduling, updated_at");
+    .select(
+      "working_hours, default_block_min, timezone, timezone_sync, someday_assistant, scheduling, updated_at",
+    );
   if (from) settingsQ = settingsQ.gte("updated_at", from);
   const { data: settings } = await settingsQ.maybeSingle<{ updated_at: string }>();
 

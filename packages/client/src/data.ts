@@ -155,6 +155,7 @@ const FALLBACK_SETTINGS: Settings = {
   working_hours: {},
   default_block_min: 60,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timezone_sync: true,
   someday_assistant: {},
   scheduling: {},
   updated_at: "",
@@ -486,8 +487,14 @@ export function useUpdateSettings() {
   return useMutation({
     mutationFn: api.updateSettings,
     onSuccess: (settings) => {
+      const prevTz =
+        qc.getQueryData<SyncResponse>(keys.sync)?.settings?.timezone ??
+        qc.getQueryData<{ settings: Settings }>(keys.settings)?.settings.timezone;
       patchSnapshot(qc, (s) => ({ ...s, settings }));
       qc.invalidateQueries({ queryKey: keys.settings });
+      if (prevTz && prevTz !== settings.timezone) {
+        qc.invalidateQueries({ queryKey: ["events"] });
+      }
     },
   });
 }

@@ -404,6 +404,7 @@ export const Settings = z.object({
   working_hours: WorkingHours,
   default_block_min: z.number().int().positive(),
   timezone: z.string(),
+  timezone_sync: z.boolean(),
   someday_assistant: AssistantNotes,
   scheduling: SchedulingPrefs,
   updated_at: z.string(),

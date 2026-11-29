@@ -74,7 +74,11 @@ function SyncButton() {
   const qc = useQueryClient();
   const sync = useMutation({
     mutationFn: () => api.refreshCalendars(),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["events"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["events"] });
+      qc.invalidateQueries({ queryKey: keys.sync });
+      qc.invalidateQueries({ queryKey: keys.settings });
+    },
   });
   return (
     <div className="flex flex-col items-end gap-1">
@@ -264,7 +268,10 @@ export function SettingsView() {
           </fieldset>
           <TimezoneField
             value={settings.timezone}
-            onChange={(timezone) => updateSettings.mutate({ timezone })}
+            syncWithGoogle={settings.timezone_sync}
+            google={google}
+            disabled={updateSettings.isPending}
+            onChange={(patch) => updateSettings.mutate(patch)}
           />
         </section>
 
@@ -607,17 +614,47 @@ function WorkingHoursEditor({
   );
 }
 
-function TimezoneField({ value, onChange }: { value: string; onChange: (tz: string) => void }) {
+function TimezoneField({
+  value,
+  syncWithGoogle,
+  google,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  syncWithGoogle: boolean;
+  google: { email: string; needs_reconnect: boolean } | null;
+  disabled?: boolean;
+  onChange: (patch: { timezone?: string; timezone_sync?: boolean }) => void;
+}) {
   const zones =
     typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [value];
   const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const synced = !!google && syncWithGoogle;
   return (
-    <label className="block">
-      <span className="mb-3 block text-[12px] font-semibold text-ink">Timezone</span>
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor="settings-timezone" className="text-[12px] font-semibold text-ink">
+          Time zone
+        </label>
+        {google && (
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-muted">Sync with Google Calendar</span>
+            <Switch
+              checked={syncWithGoogle}
+              disabled={disabled}
+              label="Sync time zone with Google Calendar"
+              onChange={(checked) => onChange({ timezone_sync: checked })}
+            />
+          </div>
+        )}
+      </div>
       <select
+        id="settings-timezone"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${fieldLine} w-full`}
+        disabled={synced || disabled}
+        onChange={(e) => onChange({ timezone: e.target.value })}
+        className={`${fieldLine} w-full disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted`}
       >
         {(zones.includes(value) ? zones : [value, ...zones]).map((z) => (
           <option key={z} value={z}>
@@ -625,15 +662,24 @@ function TimezoneField({ value, onChange }: { value: string; onChange: (tz: stri
           </option>
         ))}
       </select>
-      {deviceTz !== value && (
-        <button
-          type="button"
-          onClick={() => onChange(deviceTz)}
-          className="mt-2 text-[12px] font-medium text-muted underline hover:text-ink"
-        >
-          Use this device&apos;s ({deviceTz.replaceAll("_", " ")})
-        </button>
+      {synced ? (
+        <p className="mt-2 text-[11px] text-muted">
+          {google.needs_reconnect
+            ? "Reconnect Google Calendar to keep syncing your time zone."
+            : "Matches your primary Google Calendar. Turn off sync to choose manually."}
+        </p>
+      ) : (
+        deviceTz !== value && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange({ timezone: deviceTz })}
+            className="mt-2 text-[12px] font-medium text-muted underline hover:text-ink disabled:opacity-50"
+          >
+            Use this device&apos;s ({deviceTz.replaceAll("_", " ")})
+          </button>
+        )
       )}
-    </label>
+    </div>
   );
 }

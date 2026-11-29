@@ -4,6 +4,7 @@ import { safeEqual } from "@/lib/crypto";
 import { env } from "@/lib/env";
 import { GoogleNotConnectedError, GoogleReconnectError } from "@/lib/google";
 import { syncCalendar } from "@/lib/gcal/sync";
+import { syncGoogleTimezone } from "@/lib/gcal/timezone";
 import { pushEnabled, startWatch } from "@/lib/gcal/watch";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
   const startedAt = Date.now();
 
-  const [accounts, calendars, states] = await Promise.all([
+  const [accounts, calendars, states, tzSyncRows] = await Promise.all([
     loadAll<{ user_id: string }>((db) =>
       db.from("google_accounts").select("user_id").eq("needs_reconnect", false).order("user_id"),
     ),
@@ -48,10 +49,14 @@ export async function GET(req: NextRequest) {
         .order("user_id")
         .order("calendar_id"),
     ),
+    loadAll<{ user_id: string }>((db) =>
+      db.from("settings").select("user_id").eq("timezone_sync", true).order("user_id"),
+    ),
   ]);
 
   // Accounts waiting for the user to reconnect are skipped: every call would fail.
   const connected = new Set(accounts.map((a) => a.user_id));
+  const tzSyncEnabled = new Set(tzSyncRows.map((s) => s.user_id));
   const work = planCronWork(
     calendars.filter((c) => connected.has(c.user_id)),
     states,
@@ -59,10 +64,31 @@ export async function GET(req: NextRequest) {
     pushEnabled(),
   );
 
-  const counts = { synced: 0, watched: 0, failed: 0, reconnect: 0 };
+  // Also check primary timezone for push-covered users whose calendars aren't due for a poll.
+  const byUser = groupByUser(work);
+  const queued = new Set(byUser.map((u) => u.user_id));
+  for (const a of accounts) {
+    if (tzSyncEnabled.has(a.user_id) && !queued.has(a.user_id)) {
+      byUser.push({ user_id: a.user_id, items: [] });
+    }
+  }
+
+  const counts = { synced: 0, watched: 0, timezones: 0, failed: 0, reconnect: 0 };
   const { started, skipped } = await runWithBudget(
-    groupByUser(work),
+    byUser,
     async ({ user_id: userId, items }) => {
+      if (tzSyncEnabled.has(userId)) {
+        try {
+          if (await syncGoogleTimezone(userId)) counts.timezones++;
+        } catch (e) {
+          if (e instanceof GoogleReconnectError || e instanceof GoogleNotConnectedError) {
+            counts.reconnect++;
+            return;
+          }
+          console.error("cron gcal timezone", userId, e);
+          counts.failed++;
+        }
+      }
       for (const item of items) {
         try {
           if (item.sync) {

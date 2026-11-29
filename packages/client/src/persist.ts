@@ -6,7 +6,7 @@ import { stripTempRows } from "@tt/shared";
 import { keys, type Snapshot } from "./data";
 
 /** Bump whenever SyncResponse or a row shape changes, so old saved caches are thrown away. */
-const CACHE_VERSION = "1";
+const CACHE_VERSION = "2";
 
 /** Where the cache lives (browser localStorage, or the expo-sqlite one on iOS). */
 const CACHE_KEY = "tt-cache";

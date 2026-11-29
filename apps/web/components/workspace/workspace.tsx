@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { addDays, localDate } from "@tt/shared";
-import { fmtDay, fmtTime, useModel, useSettings, useSync } from "@tt/client";
+import { fmtDay, fmtTime, keys, useModel, useSettings, useSync } from "@tt/client";
 import { api } from "@/lib/client/api";
 import { CalendarDatesProvider } from "./calendar-dates";
 import { CalendarKeys } from "./calendar-keys";
@@ -139,7 +139,11 @@ function Header({
     setRefreshError(null);
     try {
       await api.refreshCalendars();
-      await qc.invalidateQueries({ queryKey: ["events"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["events"] }),
+        qc.invalidateQueries({ queryKey: keys.sync }),
+        qc.invalidateQueries({ queryKey: keys.settings }),
+      ]);
     } catch (e) {
       setRefreshError(e instanceof Error ? e.message : "Couldn't refresh");
     } finally {

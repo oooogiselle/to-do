@@ -17,11 +17,12 @@ export function useRealtimeInvalidation(supabase: SupabaseClient) {
     const flush = () => {
       if (pending.has("sync") && !blockMovesPending(qc))
         qc.invalidateQueries({ queryKey: keys.sync });
+      if (pending.has("settings")) qc.invalidateQueries({ queryKey: keys.settings });
       if (pending.has("events")) qc.invalidateQueries({ queryKey: ["events"] });
       if (pending.has("assistant")) qc.invalidateQueries({ queryKey: ["assistant"] });
       pending.clear();
     };
-    const queue = (what: "sync" | "events" | "assistant") => {
+    const queue = (what: "sync" | "settings" | "events" | "assistant") => {
       pending.add(what);
       clearTimeout(timer);
       timer = setTimeout(flush, 400);
@@ -30,6 +31,10 @@ export function useRealtimeInvalidation(supabase: SupabaseClient) {
     for (const table of ["lists", "tasks", "steps", "time_blocks", "day_plan_items"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table }, () => queue("sync"));
     }
+    channel.on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => {
+      queue("sync");
+      queue("settings");
+    });
     channel.on("postgres_changes", { event: "*", schema: "public", table: "calendar_events" }, () =>
       queue("events"),
     );

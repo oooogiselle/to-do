@@ -1,5 +1,8 @@
 import "server-only";
+import { isValidTimeZone } from "@tt/shared";
 import { calendarClient } from "@/lib/google";
+import { applyGoogleTimezone } from "@/lib/gcal/timezone";
+import { updateTasksCalendarTimeZone } from "@/lib/gcal/write";
 import { adminClient } from "@/lib/supabase/admin";
 
 const TASKS_CALENDAR_SUMMARY = "Tasks";
@@ -12,12 +15,14 @@ type CalendarRow = {
   summary: string;
   color: string | null;
   selected: boolean;
+  is_primary: boolean;
   is_tasks_calendar: boolean;
 };
 
 /**
  * Mirrors the user's calendar list into `calendars`, creating the dedicated Tasks calendar
  * if needed. Existing selections are kept; new calendars start selected only if primary.
+ * Also syncs `settings.timezone` from the primary calendar when `timezone_sync` is enabled.
  */
 export async function discoverCalendars(userId: string): Promise<CalendarRow[]> {
   const gcal = await calendarClient(userId);
@@ -31,6 +36,10 @@ export async function discoverCalendars(userId: string): Promise<CalendarRow[]> 
     pageToken = res.data.nextPageToken ?? undefined;
   } while (pageToken);
 
+  const primaryCal = items.find((c) => c.primary);
+  const primaryTz =
+    primaryCal?.timeZone && isValidTimeZone(primaryCal.timeZone) ? primaryCal.timeZone : undefined;
+
   // Ours means our marker AND owned by this user: a calendar someone else shares with the user
   // could copy the marker, and would then receive (and be able to move) the user's blocks.
   let tasksCal = items.find(
@@ -38,9 +47,18 @@ export async function discoverCalendars(userId: string): Promise<CalendarRow[]> 
   );
   if (!tasksCal) {
     const created = await gcal.calendars.insert({
-      requestBody: { summary: TASKS_CALENDAR_SUMMARY, description: TASKS_CALENDAR_MARKER },
+      requestBody: {
+        summary: TASKS_CALENDAR_SUMMARY,
+        description: TASKS_CALENDAR_MARKER,
+        ...(primaryTz && { timeZone: primaryTz }),
+      },
     });
-    tasksCal = { id: created.data.id, summary: created.data.summary, accessRole: "owner" };
+    tasksCal = {
+      id: created.data.id,
+      summary: created.data.summary,
+      timeZone: created.data.timeZone,
+      accessRole: "owner",
+    };
     items.push(tasksCal);
   }
 
@@ -62,6 +80,7 @@ export async function discoverCalendars(userId: string): Promise<CalendarRow[]> 
         summary: c.summaryOverride ?? c.summary ?? c.id,
         color: c.backgroundColor ?? null,
         selected: isTasks || (prevSelected.get(c.id) ?? !!c.primary),
+        is_primary: !!c.primary,
         is_tasks_calendar: isTasks,
       };
     });
@@ -73,6 +92,12 @@ export async function discoverCalendars(userId: string): Promise<CalendarRow[]> 
   if (gone.length) {
     await db.from("calendars").delete().eq("user_id", userId).in("id", gone);
   }
+
+  const tzResult = await applyGoogleTimezone(userId, primaryTz, gcal);
+  if (tzResult && !tzResult.changed && tasksCal.timeZone && tasksCal.timeZone !== tzResult.timezone) {
+    await updateTasksCalendarTimeZone(userId, tzResult.timezone, gcal);
+  }
+
   return rows;
 }
 

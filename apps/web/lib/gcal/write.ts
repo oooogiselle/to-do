@@ -1,8 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { calendar_v3 } from "@googleapis/calendar";
 import { HttpError } from "@/lib/api";
 import { isDemo } from "@/lib/demo";
-import { calendarClient, googleStatus } from "@/lib/google";
+import {
+  calendarClient,
+  GoogleNotConnectedError,
+  GoogleReconnectError,
+  googleStatus,
+} from "@/lib/google";
 import { tasksCalendarId } from "@/lib/gcal/calendars";
 
 type BlockEvent = {
@@ -64,5 +70,26 @@ export async function deleteBlockEvent(userId: string, eventId: string) {
   } catch (err) {
     const status = googleStatus(err);
     if (status !== 404 && status !== 410) throw err;
+  }
+}
+
+/** Keeps the app-owned Tasks calendar's time zone aligned with Tapestry's active time zone. */
+export async function updateTasksCalendarTimeZone(
+  userId: string,
+  timeZone: string,
+  existingClient?: calendar_v3.Calendar,
+): Promise<void> {
+  if (isDemo()) return;
+  const calendarId = await tasksCalendarId(userId);
+  if (!calendarId) return;
+  try {
+    const gcal = existingClient ?? (await calendarClient(userId));
+    await gcal.calendars.patch({ calendarId, requestBody: { timeZone } });
+  } catch (err) {
+    if (err instanceof GoogleNotConnectedError || err instanceof GoogleReconnectError) return;
+    const status = googleStatus(err);
+    if (status !== 404 && status !== 410) {
+      console.error("updateTasksCalendarTimeZone", err);
+    }
   }
 }
