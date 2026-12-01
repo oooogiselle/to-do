@@ -23,6 +23,7 @@ import { useAssistant } from "./assistant/assistant-context";
 import { useAskButtonHidden } from "./ask-button";
 import { useNow } from "./use-now";
 import { useStoredFlag } from "./ui/use-stored-state";
+import { navigateInPage } from "./use-list-param";
 
 const NAV = [
   { href: "/", label: "My day", icon: Sun },
@@ -112,6 +113,17 @@ function SidebarBody({ onQuickAdd, collapsed, onToggle, activeList }: BodyProps 
       now,
       settings.timezone,
     );
+  // The item just clicked is highlighted straight away, while its page loads. Dropped once
+  // the URL moves on, so going Back to where it was clicked doesn't bring it back.
+  const here = `${path}?${activeList ?? ""}`;
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+  if (pending && pending.from !== here) setPending(null);
+  const pendingHref = pending?.from === here ? pending.href : null;
+  const navigate = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    setPending({ href, from: here });
+    navigateInPage(e, href);
+  };
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   // A list's own row is highlighted instead of its page when one is open.
   const listOpen = (href: string) => !!activeList && lists.some((l) => l.id === activeList) && path.startsWith(href);
@@ -161,11 +173,13 @@ function SidebarBody({ onQuickAdd, collapsed, onToggle, activeList }: BodyProps 
         className="order-first flex gap-0.5 md:order-none md:mt-3 md:flex-col md:border-t md:border-line-soft md:pt-3"
       >
         {NAV.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href) && !listOpen(href);
+          const active = pendingHref ? pendingHref === href : isActive(href) && !listOpen(href);
           return (
             <Link
               key={href}
               href={href}
+              prefetch
+              onClick={navigate(href)}
               title={label}
               aria-current={active ? "page" : undefined}
               className={linkClass(active)}
@@ -185,7 +199,10 @@ function SidebarBody({ onQuickAdd, collapsed, onToggle, activeList }: BodyProps 
       <div className="hidden min-h-0 flex-1 flex-col overflow-y-auto md:flex">
         <ListLinks
           lists={lists.filter((l) => l.kind !== "someday")}
-          isActive={(l) => path.startsWith("/to-dos") && l.id === activeList}
+          isActive={(l) =>
+            pendingHref ? pendingHref === listHref(l) : path.startsWith("/to-dos") && l.id === activeList
+          }
+          navigate={navigate}
           progress={progress}
           linkClass={linkClass}
           collapsed={collapsed}
@@ -263,15 +280,19 @@ function SidebarBody({ onQuickAdd, collapsed, onToggle, activeList }: BodyProps 
 }
 
 /** The to-do lists, each with how much of its week is done (DESIGN.md, Layout pieces). */
+const listHref = (l: List) => `/to-dos?list=${l.id}`;
+
 function ListLinks({
   lists,
   isActive,
+  navigate,
   progress,
   linkClass,
   collapsed,
 }: {
   lists: List[];
   isActive: (l: List) => boolean;
+  navigate: (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => void;
   progress: (l: List) => { done: number; total: number };
   linkClass: (active: boolean) => string;
   collapsed: boolean;
@@ -294,7 +315,9 @@ function ListLinks({
           return (
             <li key={l.id}>
               <Link
-                href={`/to-dos?list=${l.id}`}
+                href={listHref(l)}
+                prefetch
+                onClick={navigate(listHref(l))}
                 title={collapsed ? `${l.name} · ${done} of ${total} done this week` : undefined}
                 aria-label={collapsed ? l.name : undefined}
                 aria-current={isActive(l) ? "page" : undefined}

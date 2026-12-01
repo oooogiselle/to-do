@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import {
   afterRestore,
@@ -12,6 +12,11 @@ import {
 } from "@tt/client";
 import { api } from "@/lib/client/api";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+
+// Deliver cache updates to components in a microtask instead of React Query's default
+// setTimeout(0). A drop or resize clears its preview and then patches the cache optimistically;
+// with a timeout in between, the browser paints one frame of the block back at its old time.
+if (typeof window !== "undefined") notifyManager.setScheduler(queueMicrotask);
 
 function RealtimeInvalidation() {
   const [supabase] = useState(createBrowserSupabase);

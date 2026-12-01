@@ -44,7 +44,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { TaskCheck } from "@/components/ui/task-check";
 import { useDismiss } from "@/components/ui/use-dismiss";
-import { useListParam } from "@/components/use-list-param";
+import { navigateInPage, useListParam } from "@/components/use-list-param";
 import { useNow } from "@/components/use-now";
 
 /**
@@ -120,7 +120,11 @@ export function Inbox() {
             <PageHeader
               title={current ? current.name : "All lists"}
               crumb="To-dos"
-              back={current ? { href: "/to-dos", label: "All lists" } : undefined}
+              back={
+                current
+                  ? { href: "/to-dos", label: "All lists", onClick: (e) => navigateInPage(e, "/to-dos") }
+                  : undefined
+              }
               icon={
                 current ? (
                   <span className="grid w-4 shrink-0 place-items-center" aria-hidden>
@@ -131,7 +135,7 @@ export function Inbox() {
                   </span>
                 ) : undefined
               }
-              description={<span className={current ? "pl-[30px]" : ""}>{meta}</span>}
+              description={<span className={current ? "pl-[30px]" : ""}>{isLoading ? "\u00a0" : meta}</span>}
             >
               <ViewMenu sort={sort} onSort={setSort} showDone={showDone} onShowDone={setShowDone} />
               {selectable.length > 0 && !selecting && (
@@ -166,7 +170,7 @@ export function Inbox() {
           )}
 
           {isLoading ? (
-            <p className="px-3 font-medium text-muted">Loading…</p>
+            <p className="animate-loading-in px-3 font-medium text-muted">Loading…</p>
           ) : !tasks.length && !lists.length ? (
             <EmptyState />
           ) : (

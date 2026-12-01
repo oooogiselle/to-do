@@ -42,7 +42,11 @@ function WorkspaceView({ screen }: { screen: Screen }) {
       <div className="flex h-full flex-col">
         <Header now={now} tz={settings.timezone} ws={ws} screen={screen} />
         <div className="grid flex-1 place-items-center font-medium text-muted">
-          {error ? `Couldn't load your tasks: ${error.message}` : "Loading…"}
+          {error ? (
+            `Couldn't load your tasks: ${error.message}`
+          ) : (
+            <span className="animate-loading-in">Loading…</span>
+          )}
         </div>
       </div>
     );
@@ -188,7 +192,8 @@ function Header({
           </>
         )}
       </button>
-      <div className="ml-auto sm:ml-0">
+      {/* Held invisible until the saved layout loads, so it doesn't read "Custom" first. */}
+      <div className={`ml-auto sm:ml-0 ${ws.layout ? "" : "invisible"}`}>
         <LayoutMenu presets={ws.presets} presetId={ws.presetId} onApply={ws.applyPreset} />
       </div>
     </header>

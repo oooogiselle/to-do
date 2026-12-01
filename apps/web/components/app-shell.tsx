@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { NoticeBanner } from "./notice-banner";
 import { QuickAdd } from "./quick-add";
@@ -13,9 +13,12 @@ import { AskButtonArea } from "./ask-button";
 /**
  * Opens a task's detail sheet by setting ?task=<id> on the current page; `panel` opens it
  * on that panel (?panel=schedule). Closing (null) clears both.
+ *
+ * Uses the History API rather than router.replace: the sheet is client state, and a router
+ * navigation would wait on a fresh server render before anything moved. Next keeps
+ * useSearchParams in sync with replaceState.
  */
 export function useOpenTask() {
-  const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
   return useCallback(
@@ -26,9 +29,9 @@ export function useOpenTask() {
       if (id && opts?.panel) next.set("panel", opts.panel);
       else next.delete("panel");
       const qs = next.toString();
-      router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+      window.history.replaceState(null, "", qs ? `${path}?${qs}` : path);
     },
-    [router, path, params],
+    [path, params],
   );
 }
 

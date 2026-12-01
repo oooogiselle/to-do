@@ -202,6 +202,11 @@ body {
 .animate-pop-in {
   animation: pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* "Loading…" stays hidden through short waits (restoring the saved planner takes ~100–200ms),
+   so it only shows when loading is actually slow. */
+.animate-loading-in {
+  animation: fade-in 0.18s ease-out 0.4s both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
