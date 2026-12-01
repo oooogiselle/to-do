@@ -73,7 +73,7 @@ export async function deleteBlockEvent(userId: string, eventId: string) {
   }
 }
 
-/** Keeps the app-owned Tasks calendar's time zone aligned with Tapestry's active time zone. */
+/** Keeps the app-owned Tapestry calendar's time zone aligned with Tapestry's active time zone. */
 export async function updateTasksCalendarTimeZone(
   userId: string,
   timeZone: string,

@@ -4,7 +4,7 @@ import { discoverCalendars } from "@/lib/gcal/calendars";
 import { syncCalendar } from "@/lib/gcal/sync";
 import { startWatch, stopWatch } from "@/lib/gcal/watch";
 
-/** Calendars the app keeps in sync: the ones the user marked busy, plus the Tasks calendar. */
+/** Calendars the app keeps in sync: the ones the user marked busy, plus the Tapestry calendar. */
 export async function activeCalendarIds(userId: string): Promise<string[]> {
   const { data, error } = await adminClient()
     .from("calendars")

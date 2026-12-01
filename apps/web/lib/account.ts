@@ -82,7 +82,7 @@ async function cleanUpGoogle(userId: string, warnings: string[]): Promise<void> 
     } catch (err) {
       const status = googleStatus(err);
       if (status !== 404 && status !== 410) {
-        console.error("deleteAccount: Tasks calendar delete failed", err);
+        console.error("deleteAccount: Tapestry calendar delete failed", err);
         warnings.push("Couldn't delete the Tapestry calendar from Google Calendar.");
       }
     }

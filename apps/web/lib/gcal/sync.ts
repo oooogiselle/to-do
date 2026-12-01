@@ -55,7 +55,7 @@ type EventRow = {
  * Pulls changes for one calendar using gcal incremental sync tokens. Falls back to a full
  * sync of a bounded window when there is no token or Google invalidates it (410).
  *
- * Events in the Tasks calendar that carry a blockId are the app's own TimeBlocks: they are
+ * Events in the Tapestry calendar that carry a blockId are the app's own TimeBlocks: they are
  * reconciled into `time_blocks` (moves update times, deletes unschedule) instead of being
  * cached as busy events.
  */
