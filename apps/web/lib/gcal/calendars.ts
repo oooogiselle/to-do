@@ -5,9 +5,20 @@ import { applyGoogleTimezone } from "@/lib/gcal/timezone";
 import { updateTasksCalendarTimeZone } from "@/lib/gcal/write";
 import { adminClient } from "@/lib/supabase/admin";
 
-const TASKS_CALENDAR_SUMMARY = "Tasks";
+const TASKS_CALENDAR_SUMMARY = "Tapestry";
+/** What the calendar was called before the rename to Tapestry. */
+export const LEGACY_TASKS_CALENDAR_SUMMARY = "Tasks";
 // Marks the calendar this app owns, so a reconnect finds it instead of creating another.
-export const TASKS_CALENDAR_MARKER = "Managed by Timeline To-Do. Time blocks for tasks live here.";
+export const TASKS_CALENDAR_MARKER = "Managed by Tapestry. Time blocks for your to-dos live here.";
+const LEGACY_MARKERS = ["Managed by Timeline To-Do. Time blocks for tasks live here."];
+
+/** True for the calendar this app created, under its current or an older marker. */
+export function isOurCalendar(description: string | null | undefined): boolean {
+  return (
+    description === TASKS_CALENDAR_MARKER ||
+    (!!description && LEGACY_MARKERS.includes(description))
+  );
+}
 
 type CalendarRow = {
   user_id: string;
@@ -20,8 +31,8 @@ type CalendarRow = {
 };
 
 /**
- * Mirrors the user's calendar list into `calendars`, creating the dedicated Tasks calendar
- * if needed. Existing selections are kept; new calendars start selected only if primary.
+ * Mirrors the user's calendar list into `calendars`, creating the app's own calendar
+ * ("Tapestry") if needed. Existing selections are kept; new calendars start selected only if primary.
  * Also syncs `settings.timezone` from the primary calendar when `timezone_sync` is enabled.
  */
 export async function discoverCalendars(userId: string): Promise<CalendarRow[]> {
@@ -42,9 +53,25 @@ export async function discoverCalendars(userId: string): Promise<CalendarRow[]> 
 
   // Ours means our marker AND owned by this user: a calendar someone else shares with the user
   // could copy the marker, and would then receive (and be able to move) the user's blocks.
-  let tasksCal = items.find(
-    (c) => c.description === TASKS_CALENDAR_MARKER && c.accessRole === "owner",
-  );
+  let tasksCal = items.find((c) => isOurCalendar(c.description) && c.accessRole === "owner");
+  if (tasksCal?.id && tasksCal.description !== TASKS_CALENDAR_MARKER) {
+    // Created before the rename: move it to the new marker, and to the new name unless the
+    // user renamed it. Best effort, so a failed rename never stops discovery.
+    try {
+      const rename = tasksCal.summary === LEGACY_TASKS_CALENDAR_SUMMARY;
+      const patched = await gcal.calendars.patch({
+        calendarId: tasksCal.id,
+        requestBody: {
+          description: TASKS_CALENDAR_MARKER,
+          ...(rename ? { summary: TASKS_CALENDAR_SUMMARY } : {}),
+        },
+      });
+      tasksCal.description = patched.data.description;
+      tasksCal.summary = patched.data.summary;
+    } catch (e) {
+      console.error("discoverCalendars: renaming the app calendar failed", e);
+    }
+  }
   if (!tasksCal) {
     const created = await gcal.calendars.insert({
       requestBody: {
