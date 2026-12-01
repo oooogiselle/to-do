@@ -83,29 +83,48 @@ export function PlanPane({ pane, now }: { pane: string; now: number }) {
     ...routines.map((t) => ({ key: t.id, color: taskColor(t, listById), done: isDoneOn(t, date) })),
     ...entries.map((e) => ({ key: e.item.id, color: taskColor(e.task, listById), done: entryDone(e) })),
   ];
-  const estimate = (t: Task) => t.estimate_min ?? settings.default_block_min;
-  const entryMin = (e: Entry) =>
-    e.step ? (e.step.estimate_min ?? settings.default_block_min) : estimate(e.task);
-  const plannedMin =
-    entries.filter((e) => !entryDone(e)).reduce((s, e) => s + entryMin(e), 0) +
-    routines.filter((t) => !isDoneOn(t, date)).reduce((s, t) => s + estimate(t), 0);
-
   // Free time left in the day's working hours, after events and blocks (and, today, after now).
   const dayStart = zonedInstant(date, "00:00", tz).getTime();
   const dayEnd = zonedInstant(addDays(date, 1), "00:00", tz).getTime();
+  const freeFrom = Math.max(dayStart, now);
   const { data: eventData } = useEvents(dayStart, dayEnd);
   const isPast = date < today;
+  // Unknown (null) until the day's events have loaded; without them every gap looks free.
   const freeMin = useMemo(() => {
     if (isPast) return 0;
-    const slots = findFreeSlots([...(eventData?.events ?? []), ...blocks], {
+    if (!eventData) return null;
+    const slots = findFreeSlots([...eventData.events, ...blocks], {
       workingHours: settings.working_hours,
       timezone: tz,
-      from: Math.max(dayStart, date === today ? now : 0),
+      from: freeFrom,
       to: dayEnd,
     });
     return Math.round(slots.reduce((s, iv) => s + (iv.end - iv.start) / 60_000, 0));
-  }, [isPast, eventData, blocks, settings.working_hours, tz, dayStart, dayEnd, date, today, now]);
-  const overbooked = plannedMin > freeMin;
+  }, [isPast, eventData, blocks, settings.working_hours, tz, freeFrom, dayEnd]);
+
+  // Planned time is what's still to book: a to-do's upcoming blocks this day are already out of
+  // free time, so they come off its estimate. Matches blocks like PlanItem: a step its own, a
+  // whole to-do any of its blocks.
+  const bookedMin = (taskId: string, stepId?: string) =>
+    blocks
+      .filter((b) => b.task_id === taskId && (!stepId || b.step_id === stepId))
+      .reduce(
+        (s, b) =>
+          s + Math.max(0, Math.min(Date.parse(b.end), dayEnd) - Math.max(Date.parse(b.start), freeFrom)),
+        0,
+      ) / 60_000;
+  const estimate = (t: Task) => t.estimate_min ?? settings.default_block_min;
+  const entryMin = (e: Entry) =>
+    e.step ? (e.step.estimate_min ?? settings.default_block_min) : estimate(e.task);
+  const plannedMin = Math.round(
+    entries
+      .filter((e) => !entryDone(e))
+      .reduce((s, e) => s + Math.max(0, entryMin(e) - bookedMin(e.task.id, e.step?.id)), 0) +
+      routines
+        .filter((t) => !isDoneOn(t, date))
+        .reduce((s, t) => s + Math.max(0, estimate(t) - bookedMin(t.id)), 0),
+  );
+  const overbooked = freeMin !== null && !isPast && plannedMin > freeMin;
 
   const openTask = useOpenTask();
   const comingUp = useComingUp(now, date);
@@ -217,11 +236,16 @@ export function PlanPane({ pane, now }: { pane: string; now: number }) {
           </header>
 
           <p className="mt-4 text-[12px] text-muted">
-            {doneCount} of {totalCount} done · {formatMinutes(plannedMin)} planned ·{" "}
-            <span className={overbooked && !isPast ? "text-risk" : ""}>
-              {formatMinutes(freeMin)} free
-              {overbooked && !isPast ? ` (over by ${formatMinutes(plannedMin - freeMin)})` : ""}
-            </span>
+            {doneCount} of {totalCount} done · {formatMinutes(plannedMin)} planned
+            {freeMin !== null && (
+              <>
+                {" · "}
+                <span className={overbooked ? "text-risk" : ""}>
+                  {formatMinutes(freeMin)} free
+                  {overbooked ? ` (over by ${formatMinutes(plannedMin - freeMin)})` : ""}
+                </span>
+              </>
+            )}
           </p>
           <div
             className="mt-2.5 flex gap-1"

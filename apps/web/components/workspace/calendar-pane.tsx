@@ -70,15 +70,18 @@ export function CalendarPane({ pane, now }: { pane: "week" | "today"; now: numbe
   );
 
   // Open time from now on: gaps in working hours not taken by events or scheduled blocks.
+  // None until the events have loaded, or it would be drawn over meetings about to appear.
   const freeSlots = useMemo(
     () =>
-      findFreeSlots([...events, ...visibleBlocks], {
-        workingHours: settings.working_hours,
-        timezone: tz,
-        from: Math.max(from, now),
-        to,
-      }),
-    [events, visibleBlocks, settings.working_hours, tz, from, to, now],
+      eventsData
+        ? findFreeSlots([...eventsData.events, ...visibleBlocks], {
+            workingHours: settings.working_hours,
+            timezone: tz,
+            from: Math.max(from, now),
+            to,
+          })
+        : [],
+    [eventsData, visibleBlocks, settings.working_hours, tz, from, to, now],
   );
 
   const blockLabel = (b: TimeBlock) => {

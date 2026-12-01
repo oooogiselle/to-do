@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   combineUrgency,
   deadlineUrgency,
@@ -70,7 +70,7 @@ export function useDueRail(now: number, days: DueRange) {
     return { byTask, byStep };
   }, [blocks, now]);
 
-  const { items, undated } = useMemo(() => {
+  const computed = useMemo(() => {
     const free = findFreeSlots([...events, ...blocks], {
       workingHours: settings.working_hours,
       timezone: tz,
@@ -198,6 +198,13 @@ export function useDueRail(now: number, days: DueRange) {
     undated.sort((a, b) => a.task.created_at.localeCompare(b.task.created_at));
     return { items, undated };
   }, [tasks, listById, stepsByTask, blocks, events, settings, tz, to, now, lastPast]);
+
+  // Without events every gap looks open, so risk is under-flagged. While a range is still
+  // loading, keep showing the last result worked out with events.
+  const ready = data !== undefined;
+  const [lastReady, setLastReady] = useState(ready ? computed : null);
+  if (ready && computed !== lastReady) setLastReady(computed);
+  const { items, undated } = ready ? computed : (lastReady ?? computed);
 
   return { items, undated, stepPlannedAt: lastPast.byStep };
 }

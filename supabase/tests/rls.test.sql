@@ -163,6 +163,7 @@ select throws_ok($$ insert into calendar_sync_state (user_id, calendar_id) value
 select is(rls_test.n($$ with u as (update calendars set selected = true where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' returning 1) select count(*) from u $$), 0, 'B cannot toggle A''s calendar');
 select is(rls_test.n($$ with u as (update calendars set selected = true where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' returning 1) select count(*) from u $$), 1, 'B can toggle own calendar');
 select throws_ok($$ update calendars set summary = 'renamed' where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' $$, '42501', null, 'B cannot edit other calendar columns');
+select throws_ok($$ update calendars set is_primary = true where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' $$, '42501', null, 'B cannot edit calendar is_primary');
 select throws_ok($$ update calendars set user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' $$, '42501', null, 'B cannot hand a calendar to A');
 
 -- Own tokens are unreadable too: only the server (service role) may see refresh tokens.
@@ -216,6 +217,8 @@ select is(rls_test.n($$ select count(*) from assistant_messages $$), 0, 'anon ca
 select is(rls_test.n($$ select count(*) from storage.objects where bucket_id = 'imports' $$), 0, 'anon cannot list uploads');
 select throws_ok($$ insert into lists (user_id, name) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'x') $$, '42501', null, 'anon cannot insert');
 select throws_ok($$ select commit_import('{"kind":"text","name":"x"}'::jsonb) $$, '28000', 'not authenticated', 'anon cannot run commit_import');
+select throws_ok($$ select set_task_done_date('aaaaaaaa-0000-0000-0000-000000000002', '2026-11-30', true) $$, '42501', null, 'anon cannot run set_task_done_date');
+select throws_ok($$ select replace_steps('aaaaaaaa-0000-0000-0000-000000000002', '[]'::jsonb) $$, '42501', null, 'anon cannot run replace_steps');
 
 -- ===================================================================================
 -- 3. Cross-user references: B's own rows must not point at A's rows
@@ -229,8 +232,12 @@ select set_config('request.jwt.claims',
 
 select throws_ok($$ insert into tasks (user_id, list_id, title) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aaaaaaaa-0000-0000-0000-000000000001', 'x') $$, '42501', null, 'B cannot create a task in A''s list');
 select throws_ok($$ update tasks set list_id = 'aaaaaaaa-0000-0000-0000-000000000001' where id = 'bbbbbbbb-0000-0000-0000-000000000002' $$, '42501', null, 'B cannot move a task into A''s list');
+select throws_ok($$ insert into tasks (user_id, import_id, title) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aaaaaaaa-0000-0000-0000-000000000005', 'x') $$, '42501', null, 'B cannot create a task linked to A''s import');
+select throws_ok($$ update tasks set import_id = 'aaaaaaaa-0000-0000-0000-000000000005' where id = 'bbbbbbbb-0000-0000-0000-000000000002' $$, '42501', null, 'B cannot point a task at A''s import');
 select throws_ok($$ insert into steps (user_id, task_id, title) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aaaaaaaa-0000-0000-0000-000000000002', 'x') $$, '42501', null, 'B cannot add a step to A''s task');
 select throws_ok($$ insert into day_plan_items (user_id, task_id, plan_date) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aaaaaaaa-0000-0000-0000-000000000002', '2026-11-05') $$, '42501', null, 'B cannot plan A''s task');
+select throws_ok($$ insert into day_plan_items (user_id, task_id, step_id, plan_date) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000003', '2026-11-05') $$, '42501', null, 'B cannot plan A''s step on B''s task');
+select throws_ok($$ update day_plan_items set step_id = 'aaaaaaaa-0000-0000-0000-000000000003' where id = 'bbbbbbbb-0000-0000-0000-000000000006' $$, '42501', null, 'B cannot point a day plan item at A''s step');
 select throws_ok($$ insert into imports (user_id, kind, name, list_id) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'text', 'x', 'aaaaaaaa-0000-0000-0000-000000000001') $$, '42501', null, 'B cannot attach an import to A''s list');
 
 -- ===================================================================================

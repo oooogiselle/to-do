@@ -68,19 +68,22 @@ export function DayTimeline(props: {
       ),
     [day, tz, events, dayBlocks],
   );
-  // Open working time from now on, like the web timeline's hatched gaps.
+  // Open working time from now on, like the web timeline's hatched gaps. None until the
+  // events have loaded, or it would be drawn over meetings about to appear.
   const free = useMemo(
     () =>
-      findFreeSlots([...events, ...dayBlocks], {
-        workingHours: settings.working_hours,
-        timezone: tz,
-        from: Math.max(from, now),
-        to,
-      }).flatMap((s) => {
-        const seg = daySegment(s.start, s.end, day, tz);
-        return seg ? [{ ...seg, minutes: Math.round((s.end - s.start) / 60_000) }] : [];
-      }),
-    [events, dayBlocks, settings.working_hours, tz, from, to, now, day],
+      !data
+        ? []
+        : findFreeSlots([...data.events, ...dayBlocks], {
+            workingHours: settings.working_hours,
+            timezone: tz,
+            from: Math.max(from, now),
+            to,
+          }).flatMap((s) => {
+            const seg = daySegment(s.start, s.end, day, tz);
+            return seg ? [{ ...seg, minutes: Math.round((s.end - s.start) / 60_000) }] : [];
+          }),
+    [data, dayBlocks, settings.working_hours, tz, from, to, now, day],
   );
 
   const [picker, setPicker] = useState<{ start: number; end: number } | null>(null);
