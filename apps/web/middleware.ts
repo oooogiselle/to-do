@@ -18,9 +18,11 @@ export async function middleware(req: NextRequest) {
       },
     },
   );
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims verifies the JWT locally against the project's signing keys (and refreshes an
+  // expired session through the cookie handlers above), so page loads don't wait on a round
+  // trip to Supabase Auth. Projects still on a legacy shared secret fall back to getUser.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const path = req.nextUrl.pathname;
   // Signed-out visitors to the front door see the landing page, at the same URL.

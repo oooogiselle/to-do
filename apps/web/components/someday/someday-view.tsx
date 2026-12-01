@@ -112,7 +112,7 @@ export function SomedayView() {
         <Capture lists={lists} listId={listFilter} kindFilter={view === "time" ? kind : "all"} />
 
         {isLoading ? (
-          <p className="px-2 text-[13px] text-muted">Loading…</p>
+          <p className="animate-loading-in px-2 text-[13px] text-muted">Loading…</p>
         ) : items.length === 0 && !filtered ? (
           <EmptyState />
         ) : view === "time" ? (

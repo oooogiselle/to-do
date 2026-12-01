@@ -161,9 +161,15 @@ const FALLBACK_SETTINGS: Settings = {
   updated_at: "",
 };
 
-/** Indexed, non-deleted views over the sync snapshot. */
+/**
+ * Indexed, non-deleted views over the sync snapshot. `isLoading` means there is no snapshot
+ * yet: while hydrating, while the saved planner is being restored (pending but not fetching,
+ * which React Query doesn't count as loading) and on a cold first fetch. Treating those as
+ * "loaded, empty" flashed empty states and let the workspace drop saved list panes.
+ */
 export function useModel() {
-  const { data, isLoading, error } = useSync();
+  const { data, error } = useSync();
+  const isLoading = !data && !error;
   const pendingDeletes = usePendingDeletes();
   return useMemo(() => {
     const live = <T extends { deleted_at: string | null }>(rows: T[] = []) =>
@@ -229,9 +235,12 @@ function patchSnapshot(
 }
 
 /**
- * Applies an optimistic change right away, in the same render as the gesture that caused it
- * (awaiting first leaves a frame where the old state shows). Then drops any in-flight refetch,
- * which carries pre-change data; a cancel reverts to the state we just set.
+ * Applies an optimistic change right away, before the next paint (awaiting first leaves a
+ * frame where the old state shows). React Query hands cache updates to components on its
+ * notify scheduler, which is setTimeout(0) by default; the web app sets it to a microtask
+ * (providers.tsx) so a gesture that clears its own preview and then mutates never paints the
+ * old position in between. Then drops any in-flight refetch, which carries pre-change data;
+ * a cancel reverts to the state we just set.
  */
 function optimistic(qc: QueryClient, fn: (s: SyncResponse) => SyncResponse) {
   const prev = patchSnapshot(qc, fn);

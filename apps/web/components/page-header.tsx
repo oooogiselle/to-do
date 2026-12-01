@@ -13,7 +13,7 @@ export function PageHeader({
 }: {
   title: string;
   /** Replaces the breadcrumb with a link back, e.g. "All lists" on one list. */
-  back?: { href: string; label: string };
+  back?: { href: string; label: string; onClick?: React.MouseEventHandler<HTMLAnchorElement> };
   /** Shown before the title, e.g. a list's colour dot. */
   icon?: ReactNode;
   /** Short context shown after "tt." in the breadcrumb; defaults to the title. */
@@ -27,6 +27,7 @@ export function PageHeader({
         {back ? (
           <Link
             href={back.href}
+            onClick={back.onClick}
             className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-[12px] font-medium text-muted hover:text-ink"
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" />
