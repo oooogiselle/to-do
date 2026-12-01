@@ -31,6 +31,7 @@ import { ListPicker } from "./list-picker";
 import { ColorPicker } from "./color-picker";
 import { Segmented } from "./ui/segmented";
 import { TaskCheck } from "./ui/task-check";
+import { useDraft } from "./ui/use-draft";
 import { BreakdownPanel } from "./task-sheet/breakdown-panel";
 import { SchedulePanel } from "./task-sheet/schedule-panel";
 import { ScheduledBlocks } from "./task-sheet/scheduled-blocks";
@@ -59,8 +60,7 @@ function CommitInput({
   React.InputHTMLAttributes<HTMLInputElement>,
   "value" | "onChange"
 >) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const [draft, setDraft] = useDraft(value);
   const commit = () => draft !== value && onCommit(draft);
   return (
     <input
@@ -139,9 +139,8 @@ function TitleField({
   done: boolean;
   disabled: boolean;
 }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useDraft(value);
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => setDraft(value), [value]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -525,8 +524,7 @@ export function TaskSheet({
 }
 
 function NotesField({ task, onCommit }: { task: Task; onCommit: (v: string) => void }) {
-  const [draft, setDraft] = useState(task.notes);
-  useEffect(() => setDraft(task.notes), [task.notes]);
+  const [draft, setDraft] = useDraft(task.notes);
   return (
     <div>
       <label htmlFor="task-notes" className={label}>

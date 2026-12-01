@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { Calendar, CalendarPlus, ChevronRight, Clock, Flag, type LucideIcon } from "lucide-react";
 import { formatMinutes, swatch, type Step, type Task } from "@tt/shared";
@@ -17,16 +17,21 @@ import {
   type RailItem,
 } from "@tt/client";
 import { useOpenTask } from "@/components/app-shell";
+import { useStoredFlag, useStoredState } from "@/components/ui/use-stored-state";
 import type { DragItem } from "./dnd";
 
 const RANGE_KEY = "dueRail.days";
 const UNDATED_KEY = "dueRail.undatedOpen";
 const heading = "flex items-center gap-1.5 px-1 pt-1 pb-1.5 text-[12px] font-semibold";
 
+function parseRange(raw: string | null): DueRange {
+  const n = Number(raw);
+  return (DUE_RANGES as readonly number[]).includes(n) ? (n as DueRange) : 14;
+}
+
 export function savedRange(): DueRange {
   try {
-    const n = Number(localStorage.getItem(RANGE_KEY));
-    return (DUE_RANGES as readonly number[]).includes(n) ? (n as DueRange) : 14;
+    return parseRange(localStorage.getItem(RANGE_KEY));
   } catch {
     return 14;
   }
@@ -49,25 +54,13 @@ export function DuePane({
 }) {
   const { listById, settings } = useModel();
   const tz = settings.timezone;
-  const [days, setDays] = useState<DueRange>(14);
-  const [undatedOpen, setUndatedOpen] = useState(false);
-  useEffect(() => {
-    setDays(savedRange());
-    try {
-      setUndatedOpen(localStorage.getItem(UNDATED_KEY) === "1");
-    } catch {}
-  }, []);
+  const [days, setDays] = useStoredState<DueRange>(RANGE_KEY, 14, parseRange, String);
+  const [undatedOpen, setUndatedOpen] = useStoredFlag(UNDATED_KEY);
   const { items, undated, stepPlannedAt } = useDueRail(now, days);
   const atRisk = items.filter((i) => i.atRisk);
   const needsTime = items.filter((i) => !i.atRisk);
 
-  const toggleUndated = () => {
-    const next = !undatedOpen;
-    setUndatedOpen(next);
-    try {
-      localStorage.setItem(UNDATED_KEY, next ? "1" : "0");
-    } catch {}
-  };
+  const toggleUndated = () => setUndatedOpen(!undatedOpen);
 
   const card = (item: RailItem, highlighted = false) => (
     <DueCard
@@ -96,13 +89,7 @@ export function DuePane({
           Next
           <select
             value={days}
-            onChange={(e) => {
-              const n = Number(e.target.value) as DueRange;
-              setDays(n);
-              try {
-                localStorage.setItem(RANGE_KEY, String(n));
-              } catch {}
-            }}
+            onChange={(e) => setDays(Number(e.target.value) as DueRange)}
             className="rounded-md border border-line bg-surface px-1 py-0.5 text-chip-ink"
           >
             {DUE_RANGES.map((n) => (

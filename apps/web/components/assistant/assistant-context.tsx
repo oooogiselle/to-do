@@ -30,9 +30,11 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [chatId, setChatId] = useState<string | null>(null);
   const chatIdRef = useRef(chatId);
-  chatIdRef.current = chatId;
   const openRef = useRef(open);
-  openRef.current = open;
+  useEffect(() => {
+    chatIdRef.current = chatId;
+    openRef.current = open;
+  });
   const send = useSendAssistant();
 
   const { mutate, reset } = send;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { addDays, localDate } from "@tt/shared";
@@ -18,11 +18,16 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import { WorkspaceDnd } from "./workspace-dnd";
 import { useNow } from "@/components/use-now";
 
+const noopSubscribe = () => () => {};
+
 export function Workspace({ screen }: { screen: Screen }) {
   // Everything here depends on the current time, client-fetched data and this browser's
   // saved layout; skip SSR to avoid hydration mismatches.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   return mounted ? <WorkspaceView screen={screen} /> : null;
 }
 

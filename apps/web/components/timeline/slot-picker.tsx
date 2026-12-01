@@ -78,8 +78,7 @@ export function SlotPicker({
   const today = localDate(new Date(), tz);
 
   type Ask = { energy?: Energy; focus?: SuggestFocus; feedback?: string; fresh?: boolean };
-  const ask = (opts: Ask = {}) => {
-    setLogged(new Set());
+  const request = (opts: Ask = {}) =>
     suggest(
       {
         start: new Date(start).toISOString(),
@@ -91,6 +90,10 @@ export function SlotPicker({
       },
       { onSuccess: (r) => r.picks.forEach((p) => shown.current.add(p.task_id)) },
     );
+  // Asking again clears the last round's "talked" marks; the first ask has none yet.
+  const ask = (opts: Ask = {}) => {
+    setLogged(new Set());
+    request(opts);
   };
   const kindOf = (taskId: string) => {
     const task = taskById.get(taskId);
@@ -98,7 +101,7 @@ export function SlotPicker({
   };
 
   useEffect(() => {
-    ask();
+    request();
     // Once, when the gap is clicked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { List } from "@tt/shared";
 import {
   buildPresets,
@@ -44,34 +44,35 @@ export function useWorkspaceLayout(lists: List[], ready: boolean, screen: Screen
   );
   const [layout, setLayout] = useState<WorkspaceLayout | null>(null);
   const [presetId, setPresetId] = useState<PresetId | null>(null);
-  const loaded = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
-  // First load: what was saved, else a preset that suits the screen.
-  useEffect(() => {
-    if (!ready || loaded.current) return;
-    loaded.current = true;
+  // First load: what was saved, else a preset that suits the screen. Adjusted during render
+  // (this hook only runs client-side, behind Workspace's mounted gate).
+  if (ready && !loaded) {
+    setLoaded(true);
     const saved = load(screen);
     const restored = sanitize(saved.layout, lists, screen);
     if (restored) {
       setLayout(restored);
       setPresetId(saved.preset);
-      return;
+    } else {
+      const narrow = window.matchMedia("(max-width: 640px)").matches;
+      const wanted: PresetId =
+        screen === "day" ? "plan-day" : narrow ? "focus-day" : "plan-week";
+      const preset = presets.find((p) => p.id === wanted)!;
+      // On a phone My day is the plan and its schedule; lists stay a tap away in the pane menu.
+      const phoneDay = screen === "day" && narrow;
+      setLayout(phoneDay ? { ...preset.layout, left: [] } : preset.layout);
+      setPresetId(phoneDay ? null : preset.id);
     }
-    const narrow = window.matchMedia("(max-width: 640px)").matches;
-    const wanted: PresetId =
-      screen === "day" ? "plan-day" : narrow ? "focus-day" : "plan-week";
-    const preset = presets.find((p) => p.id === wanted)!;
-    // On a phone My day is the plan and its schedule; lists stay a tap away in the pane menu.
-    const phoneDay = screen === "day" && narrow;
-    setLayout(phoneDay ? { ...preset.layout, left: [] } : preset.layout);
-    setPresetId(phoneDay ? null : preset.id);
-  }, [ready, lists, presets, screen]);
+  }
 
   // Lists change (one deleted): drop its pane.
-  useEffect(() => {
-    if (!ready) return;
+  const [sanitizedFor, setSanitizedFor] = useState({ lists, screen });
+  if (ready && (sanitizedFor.lists !== lists || sanitizedFor.screen !== screen)) {
+    setSanitizedFor({ lists, screen });
     setLayout((l) => (l ? sanitize(l, lists, screen) : l));
-  }, [ready, lists, screen]);
+  }
 
   useEffect(() => {
     if (!layout) return;

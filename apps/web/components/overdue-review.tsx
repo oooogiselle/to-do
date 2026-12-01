@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { localDate, STALE_OVERDUE_DAYS, type Task } from "@tt/shared";
 import { useDeleteTasksWithUndo, useKeepOverdue, useModel, useStaleOverdue } from "@tt/client";
 import { useOpenTask } from "@/components/app-shell";
 import { DueChip } from "@/components/ui/due-chip";
+import { useStoredState } from "@/components/ui/use-stored-state";
 
 /** Local date the strip was put off until the next day ("Not now"). */
 const HIDDEN_KEY = "overdueReview.hiddenOn";
@@ -25,21 +26,16 @@ export function OverdueReview({ listId, now }: { listId: string | null; now: num
   const openTask = useOpenTask();
   const [open, setOpen] = useState(false);
   const today = localDate(new Date(now), tz);
-  const [hiddenOn, setHiddenOn] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      setHiddenOn(localStorage.getItem(HIDDEN_KEY));
-    } catch {}
-  }, []);
+  const [hiddenOn, setHiddenOn] = useStoredState<string | null>(
+    HIDDEN_KEY,
+    null,
+    (raw) => raw,
+    (v) => v ?? "",
+  );
 
   if (!stale.length || (hiddenOn === today && !open)) return null;
 
-  const notNow = () => {
-    setHiddenOn(today);
-    try {
-      localStorage.setItem(HIDDEN_KEY, today);
-    } catch {}
-  };
+  const notNow = () => setHiddenOn(today);
   const n = stale.length;
   const summary = `${n} to-do${n === 1 ? " is" : "s are"} more than ${STALE_OVERDUE_DAYS} days overdue`;
 

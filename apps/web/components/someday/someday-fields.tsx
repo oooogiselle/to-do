@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { normalizeLink, type Horizon, type IdeaKind, type Task } from "@tt/shared";
@@ -8,6 +8,7 @@ import { HORIZON_LABEL, isTemp, useUpdateTask } from "@tt/client";
 import { useOpenTask } from "@/components/app-shell";
 import { useAssistant } from "@/components/assistant/assistant-context";
 import { Segmented } from "@/components/ui/segmented";
+import { useDraft } from "@/components/ui/use-draft";
 import { LinkChip } from "./link-chip";
 import { ResearchSection } from "./research";
 
@@ -86,8 +87,7 @@ function AskButton({ task }: { task: Task }) {
 /** What tt. should keep in mind for this item, on top of the type's notes in Settings. */
 function TtNote({ task }: { task: Task }) {
   const updateTask = useUpdateTask();
-  const [draft, setDraft] = useState(task.assistant_note ?? "");
-  useEffect(() => setDraft(task.assistant_note ?? ""), [task.assistant_note]);
+  const [draft, setDraft] = useDraft(task.assistant_note ?? "");
   return (
     <div>
       <label htmlFor="tt-note" className={label}>
@@ -122,9 +122,8 @@ function TtNote({ task }: { task: Task }) {
 
 /** Saves on blur or Enter. Adds https:// to a bare site; anything that isn't a link is undone. */
 function LinkField({ value, onCommit }: { value: string | null; onCommit: (v: string | null) => void }) {
-  const [draft, setDraft] = useState(value ?? "");
+  const [draft, setDraft] = useDraft(value ?? "");
   const [invalid, setInvalid] = useState(false);
-  useEffect(() => setDraft(value ?? ""), [value]);
   const commit = () => {
     const next = normalizeLink(draft);
     if (next === undefined) return setInvalid(true);

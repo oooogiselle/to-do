@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatMinutes, localDate, zonedInstant, type Step, type TimeBlock } from "@tt/shared";
 import { fmtDay, fmtTime, isTemp, localTime, useDeleteBlock, useMoveBlock } from "@tt/client";
+import { useNow } from "@/components/use-now";
 
 const field =
   "rounded-lg border border-line bg-surface px-2 py-1 font-medium outline-none focus:border-accent";
@@ -28,8 +29,8 @@ export function ScheduledBlocks(props: {
   const remove = useDeleteBlock();
   const move = useMoveBlock();
   const [editing, setEditing] = useState<string | null>(null);
+  const now = useNow();
   if (!props.blocks.length) return null;
-  const now = Date.now();
   const sorted = [...props.blocks].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   return (
     <div className="space-y-1.5">
@@ -45,6 +46,7 @@ export function ScheduledBlocks(props: {
                 <BlockEditor
                   block={b}
                   tz={props.tz}
+                  now={now}
                   onCancel={() => setEditing(null)}
                   onSave={(start, end) => {
                     move.mutate({ id: b.id, start, end });
@@ -130,6 +132,7 @@ export function ScheduledBlocks(props: {
 function BlockEditor(props: {
   block: TimeBlock;
   tz: string;
+  now: number;
   onSave: (start: string, end: string) => void;
   onCancel: () => void;
 }) {
@@ -142,7 +145,7 @@ function BlockEditor(props: {
   const valid = !!date && !!time && minutes > 0;
   const start = valid ? zonedInstant(date, time, tz).getTime() : NaN;
   const end = start + minutes * 60_000;
-  const past = valid && end <= Date.now();
+  const past = valid && end <= props.now;
   const options = lengthOptions(current);
 
   return (

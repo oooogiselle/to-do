@@ -44,11 +44,19 @@ export function QuickAdd({ open, onClose }: { open: boolean; onClose: () => void
   const [pickedList, setPickedList] = useState<Picked | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Every open starts empty, whatever was typed last time.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setText("");
+      setPickedDue(null);
+      setPickedList(null);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
-    setText("");
-    setPickedDue(null);
-    setPickedList(null);
     requestAnimationFrame(() => inputRef.current?.focus());
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

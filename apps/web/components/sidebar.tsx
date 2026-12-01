@@ -21,6 +21,8 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { AppLogo } from "./app-logo";
 import { useAssistant } from "./assistant/assistant-context";
 import { useAskButtonHidden } from "./ask-button";
+import { useNow } from "./use-now";
+import { useStoredFlag } from "./ui/use-stored-state";
 
 const NAV = [
   { href: "/", label: "My day", icon: Sun },
@@ -56,20 +58,8 @@ const COLLAPSED_KEY = "tt.sidebar.collapsed";
 
 /** Whether the desktop sidebar is folded to an icon rail; kept per browser, toggled with ⌘\. */
 function useCollapsed() {
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
-    } catch {}
-  }, []);
-  const toggle = useCallback(() => {
-    setCollapsed((was) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, was ? "0" : "1");
-      } catch {}
-      return !was;
-    });
-  }, []);
+  const [collapsed, setCollapsed] = useStoredFlag(COLLAPSED_KEY);
+  const toggle = useCallback(() => setCollapsed(!collapsed), [collapsed, setCollapsed]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
@@ -115,7 +105,7 @@ function SidebarBody({ onQuickAdd, collapsed, onToggle, activeList }: BodyProps 
   const assistant = useAssistant();
   const askHidden = useAskButtonHidden();
 
-  const now = Date.now();
+  const now = useNow();
   const progress = (l: List) =>
     weekProgress(
       tasks.filter((t) => t.list_id === l.id),

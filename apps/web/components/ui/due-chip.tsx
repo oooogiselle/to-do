@@ -13,12 +13,12 @@ const TONES: Record<DueTone, { bg: string; fg: string }> = {
 export function DueChip({
   dueAt,
   tz,
-  now = Date.now(),
+  now,
   className = "",
 }: {
   dueAt: string | null;
   tz: string;
-  now?: number;
+  now: number;
   className?: string;
 }) {
   if (!dueAt) return null;

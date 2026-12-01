@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, Columns3, Pencil, Plus, Rows3, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { splitLink, type Horizon, type IdeaKind, type List } from "@tt/shared";
 import {
@@ -17,6 +17,7 @@ import { ListEditor, NewListForm } from "@/components/inbox";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useDismiss } from "@/components/ui/use-dismiss";
+import { useStoredState } from "@/components/ui/use-stored-state";
 import { useListParam } from "@/components/use-list-param";
 import { SomedayBoard } from "./board";
 import { LinkChip } from "./link-chip";
@@ -31,7 +32,12 @@ const VIEW_KEY = "someday-view";
  */
 export function SomedayView() {
   const { lists: allLists, isLoading } = useModel();
-  const [view, setView] = useState<View>("time");
+  const [view, setView] = useStoredState<View>(
+    VIEW_KEY,
+    "time",
+    (raw) => (raw === "kind" ? "kind" : "time"),
+    (v) => v,
+  );
   const [kind, setKind] = useState<SomedayKindFilter>("all");
   const [showDone, setShowDone] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -40,14 +46,7 @@ export function SomedayView() {
   // The kind filter only applies to the board; the shelves already split by kind.
   const { lists, items, openCount } = useSomeday({ kind: view === "time" ? kind : "all", showDone });
 
-  useEffect(() => {
-    const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === "time" || saved === "kind") setView(saved);
-  }, []);
-  const pickView = (v: View) => {
-    setView(v);
-    localStorage.setItem(VIEW_KEY, v);
-  };
+  const pickView = (v: View) => setView(v);
 
   const listFilter = lists.some((l) => l.id === listParam) ? listParam : null;
   const shown = useMemo(

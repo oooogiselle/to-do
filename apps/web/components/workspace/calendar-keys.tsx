@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { isCalendarPane, type PaneId, type WorkspaceLayout } from "./layout";
 
 export type CalendarControls = {
@@ -21,7 +21,9 @@ const RegistryContext = createContext<Registry | null>(null);
 export function useCalendarKeys(pane: "week" | "today", controls: CalendarControls) {
   const registry = useContext(RegistryContext);
   const latest = useRef(controls);
-  latest.current = controls;
+  useEffect(() => {
+    latest.current = controls;
+  });
   useEffect(() => {
     if (!registry) return;
     registry.register(pane, {
@@ -48,33 +50,41 @@ export function CalendarKeys({
   onShow: (pane: "week" | "today") => void;
   children: React.ReactNode;
 }) {
-  const panes = useRef(new Map<"week" | "today", CalendarControls>());
-  const focused = useRef<"week" | "today" | null>(null);
-  const registry = useRef<Registry>({
-    register: (pane, c) => {
-      if (c) panes.current.set(pane, c);
-      else panes.current.delete(pane);
-    },
-    focus: (pane) => (focused.current = pane),
-  }).current;
+  // One stable store for the component's life: the registered panes and the one in use.
+  const [store] = useState(() => {
+    const panes = new Map<"week" | "today", CalendarControls>();
+    const state: { focused: "week" | "today" | null } = { focused: null };
+    const registry: Registry = {
+      register: (pane, c) => {
+        if (c) panes.set(pane, c);
+        else panes.delete(pane);
+      },
+      focus: (pane) => {
+        state.focused = pane;
+      },
+    };
+    return { panes, state, registry };
+  });
 
   const latestLayout = useRef(layout);
-  latestLayout.current = layout;
   const latestShow = useRef(onShow);
-  latestShow.current = onShow;
+  useEffect(() => {
+    latestLayout.current = layout;
+    latestShow.current = onShow;
+  });
 
   useEffect(() => {
     const target = () => {
       const l = latestLayout.current;
-      if (focused.current && panes.current.has(focused.current))
-        return panes.current.get(focused.current)!;
+      const focused = store.state.focused;
+      if (focused && store.panes.has(focused)) return store.panes.get(focused)!;
       const active = l.activeCenter;
-      if (active && isCalendarPane(active) && panes.current.has(active))
-        return panes.current.get(active)!;
+      if (active && isCalendarPane(active) && store.panes.has(active))
+        return store.panes.get(active)!;
       const first = ([...l.left, ...l.center, ...l.right] as PaneId[]).find(
-        (p): p is "week" | "today" => isCalendarPane(p) && panes.current.has(p),
+        (p): p is "week" | "today" => isCalendarPane(p) && store.panes.has(p),
       );
-      return first ? panes.current.get(first)! : null;
+      return first ? store.panes.get(first)! : null;
     };
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -82,7 +92,7 @@ export function CalendarKeys({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "d" || e.key === "w") {
         const pane = e.key === "d" ? "today" : "week";
-        focused.current = pane;
+        store.state.focused = pane;
         return latestShow.current(pane);
       }
       const c = target();
@@ -96,7 +106,7 @@ export function CalendarKeys({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [store]);
 
-  return <RegistryContext.Provider value={registry}>{children}</RegistryContext.Provider>;
+  return <RegistryContext.Provider value={store.registry}>{children}</RegistryContext.Provider>;
 }

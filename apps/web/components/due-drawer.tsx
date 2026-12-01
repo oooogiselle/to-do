@@ -5,6 +5,7 @@ import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useDueRail } from "@tt/client";
 import { useAskButtonInset } from "./ask-button";
 import { useNow } from "./use-now";
+import { useStoredFlag } from "./ui/use-stored-state";
 import { DuePane, savedRange } from "./workspace/due-pane";
 
 const OPEN_KEY = "tt.todos.due";
@@ -30,19 +31,8 @@ function useWide() {
  */
 export function DueDrawer() {
   const wide = useWide();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    try {
-      setOpen(localStorage.getItem(OPEN_KEY) === "1");
-    } catch {}
-  }, []);
-  const toggle = () =>
-    setOpen((was) => {
-      try {
-        localStorage.setItem(OPEN_KEY, was ? "0" : "1");
-      } catch {}
-      return !was;
-    });
+  const [open, setOpen] = useStoredFlag(OPEN_KEY);
+  const toggle = () => setOpen(!open);
   useAskButtonInset(wide ? (open ? OPEN_PX : TAB_PX) : 0);
   if (!wide) return null;
   return open ? <OpenDrawer onClose={toggle} /> : <DrawerTab onOpen={toggle} />;

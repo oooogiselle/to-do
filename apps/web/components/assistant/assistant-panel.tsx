@@ -50,14 +50,18 @@ export function AssistantPanel() {
   }, [messages.length, last?.status, open, chatId, showHistory]);
 
   // Every open shows the chat, not the history list left from last time.
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) setShowHistory(false);
-  }, [open]);
+  }
 
   // A message sent from elsewhere ("Ask tt." on a Someday item) brings the chat back into view.
-  useEffect(() => {
+  const [prevPending, setPrevPending] = useState(send.isPending);
+  if (send.isPending !== prevPending) {
+    setPrevPending(send.isPending);
     if (send.isPending) setShowHistory(false);
-  }, [send.isPending]);
+  }
 
   if (!open) return null;
 

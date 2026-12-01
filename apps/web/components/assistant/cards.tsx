@@ -60,6 +60,7 @@ import {
   type ResearchResource,
 } from "@tt/shared";
 import { useOpenTask } from "@/components/app-shell";
+import { useNow } from "@/components/use-now";
 import { DueChip } from "@/components/ui/due-chip";
 import { Segmented } from "@/components/ui/segmented";
 
@@ -291,7 +292,8 @@ export function ChangesCard({ messageId, index, resolved, block }: CardProps<"ch
   const addToPlan = useAddToPlan();
   const resolve = useResolveCard();
   const tz = settings.timezone;
-  const today = localDate(new Date(), tz);
+  const now = useNow();
+  const today = localDate(new Date(now), tz);
   const keyOf = (j: number) => `${index}:change:${j}`;
   const stepOf = (taskId: string, stepId: string | null) =>
     stepId ? stepsByTask.get(taskId)?.find((s) => s.id === stepId) : undefined;
@@ -348,7 +350,7 @@ export function ChangesCard({ messageId, index, resolved, block }: CardProps<"ch
       }
       case "remove":
         // A deleted to-do comes back from the toast's Undo, within its few seconds.
-        return c.what !== "task" && !(c.what === "block" && Date.parse(c.span!.end) <= Date.now());
+        return c.what !== "task" && !(c.what === "block" && Date.parse(c.span!.end) <= now);
     }
   };
 
@@ -573,6 +575,7 @@ export function TaskListCard({ block }: { block: Of<"tasks"> }) {
   const { taskById, listById, settings } = useModel();
   const openTask = useOpenTask();
   const today = usePlanToday();
+  const now = useNow();
   const rows = block.task_ids.map((id) => taskById.get(id)).filter((t): t is NonNullable<typeof t> => !!t);
   if (!rows.length) return null;
 
@@ -597,7 +600,7 @@ export function TaskListCard({ block }: { block: Of<"tasks"> }) {
                   <span className={`truncate ${open ? "" : "text-faint line-through"}`}>{t.title}</span>
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 pl-3">
-                  <DueChip dueAt={t.due_at} tz={settings.timezone} />
+                  <DueChip dueAt={t.due_at} tz={settings.timezone} now={now} />
                   {t.estimate_min && <span className="text-[11px] text-faint">{formatMinutes(t.estimate_min)}</span>}
                 </span>
               </button>
@@ -660,8 +663,9 @@ export function DraftCard({ messageId, index, resolved, block }: CardProps<"draf
   const createBlock = useCreateBlock();
   const planBlocks = usePlanBlocks();
   const d = block.draft;
+  const now = useNow();
   // Ask tt. picked a time from what they said; Schedule books exactly that.
-  const book = block.book && Date.parse(block.book.end) > Date.now() ? block.book : null;
+  const book = block.book && Date.parse(block.book.end) > now ? block.book : null;
   const normal = lists.filter((l) => l.kind !== "someday" && !isTemp(l.id));
   const [title, setTitle] = useState(d.title);
   const [listId, setListId] = useState<string | null>(
@@ -750,7 +754,7 @@ export function DraftCard({ messageId, index, resolved, block }: CardProps<"draf
               </select>
             )}
           </label>
-          <DueChip dueAt={d.due_at} tz={settings.timezone} />
+          <DueChip dueAt={d.due_at} tz={settings.timezone} now={now} />
           {book && !repeating && (
             <span className={chip}>
               <CalendarClock className="h-3 w-3 text-faint" />

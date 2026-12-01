@@ -45,6 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { TaskCheck } from "@/components/ui/task-check";
 import { useDismiss } from "@/components/ui/use-dismiss";
 import { useListParam } from "@/components/use-list-param";
+import { useNow } from "@/components/use-now";
 
 /**
  * One grid for every row, heading and add row on To-dos (DESIGN.md, Layout pieces):
@@ -76,7 +77,7 @@ export function Inbox() {
   const shown = current ? groups.filter((g) => g.list?.id === current.id) : groups;
 
   const tz = settings.timezone;
-  const now = Date.now();
+  const now = useNow();
   const inMyDay = new Set((planByDate.get(localDate(new Date(now), tz)) ?? []).map((i) => i.task_id));
   const scope = current ? tasks.filter((t) => t.list_id === current.id) : tasks;
   const openTasks = scope.filter((t) => t.status === "open");

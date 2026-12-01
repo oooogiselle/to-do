@@ -6,6 +6,7 @@ import { CalendarDays } from "lucide-react";
 import { TZDate } from "@date-fns/tz";
 import { localDate, zonedInstant } from "@tt/shared";
 import { fmtDue } from "@tt/client";
+import { useNow } from "@/components/use-now";
 
 // A due date without a time means the end of that day.
 const END_OF_DAY = "23:59";
@@ -50,6 +51,7 @@ export function DuePicker({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const now = useNow();
   const { date, time } = split(value, tz);
 
   useEffect(() => {
@@ -66,10 +68,7 @@ export function DuePicker({
   // sheet, quick add) can't clip it. Pin it to the button: below if it fits, else above,
   // and kept inside the viewport.
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      return;
-    }
+    if (!open) return;
     const place = () => {
       const b = buttonRef.current?.getBoundingClientRect();
       const pop = popRef.current;
@@ -99,8 +98,8 @@ export function DuePicker({
   const set = (d: string, t: string) =>
     onChange(d ? zonedInstant(d, t || END_OF_DAY, tz).toISOString() : null);
 
-  const today = localDate(new Date(), tz);
-  const weekday = new TZDate(Date.now(), tz).getDay();
+  const today = localDate(new Date(now), tz);
+  const weekday = new TZDate(now, tz).getDay();
   const shortcuts = [
     { label: "Today", day: today },
     { label: "Tomorrow", day: addDays(today, 1, tz) },
@@ -129,7 +128,7 @@ export function DuePicker({
         className={
           compact
             ? `flex h-6 items-center rounded-md px-1.5 text-[11px] font-medium hover:bg-surface ${
-                value ? (Date.parse(value) < Date.now() ? "text-risk" : "text-muted") : "text-faint"
+                value ? (Date.parse(value) < now ? "text-risk" : "text-muted") : "text-faint"
               } ${className}`
             : `rounded-lg border px-2 py-1 font-medium ${value ? "border-line bg-surface text-ink" : "border-dashed border-line-strong text-muted"} hover:border-ink ${className}`
         }

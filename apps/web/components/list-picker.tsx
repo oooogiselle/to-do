@@ -33,15 +33,18 @@ export function ListPicker({
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const current = lists.find((l) => l.id === value) ?? null;
 
+  // Closing drops any half-typed new list.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) setDraft(null);
+  }
+
   // The menu is fixed-position, like DuePicker's, so containers with overflow hidden (the
   // My day add modal, quick add) can't clip it. Pin it to the button: below if it fits, else
   // above, and kept inside the viewport.
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      setDraft(null);
-      return;
-    }
+    if (!open) return;
     const place = () => {
       const b = buttonRef.current?.getBoundingClientRect();
       const pop = popRef.current;

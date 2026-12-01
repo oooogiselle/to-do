@@ -79,7 +79,7 @@ export function ImportReview(props: {
   const { lists, tasks: allTasks, settings } = useModel();
   const tz = settings.timezone;
   const qc = useQueryClient();
-  const now = useMemo(() => Date.now(), []);
+  const [now] = useState(() => Date.now());
   const isSyllabus = props.kind === "syllabus";
 
   // Target list: an existing list matching the course, else a new one named after it.

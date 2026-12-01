@@ -2,7 +2,7 @@
 
 import { PageHeader } from "./page-header";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import {
@@ -24,6 +24,7 @@ import {
 } from "@tt/client";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { Switch } from "@/components/ui/switch";
+import { useDraft } from "@/components/ui/use-draft";
 import { setAskButtonHidden, useAskButtonHidden } from "./ask-button";
 
 const GOOGLE_MESSAGES: Record<string, string> = {
@@ -414,8 +415,7 @@ function NoteField({
   value: string;
   onCommit: (text: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const [draft, setDraft] = useDraft(value);
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -559,8 +559,7 @@ function WorkingHoursEditor({
   value: WorkingHours;
   onChange: (v: WorkingHours) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const [draft, setDraft] = useDraft(value);
   const set = (key: (typeof WEEKDAY_KEYS)[number], hours: WorkingHours[typeof key]) => {
     const next = { ...draft, [key]: hours };
     setDraft(next);
